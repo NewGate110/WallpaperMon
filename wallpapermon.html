@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WallpaperMon</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0a0a0a;
+  }
+
+  /* Wallpaper layers */
+  #wall-idle, #wall-high {
+    position: fixed; inset: 0;
+    background-size: cover; background-position: center;
+    transition: opacity 1.8s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  #wall-idle { opacity: 1; z-index: 1; }
+  #wall-high  { opacity: 0; z-index: 2; }
+  body.high-load #wall-idle { opacity: 0; }
+  body.high-load #wall-high  { opacity: 1; }
+
+  #wall-idle.no-image { background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%); }
+  #wall-high.no-image { background: linear-gradient(135deg, #1a0000 0%, #3d0000 50%, #6b0000 100%); }
+
+  #vignette {
+    position: fixed; inset: 0; z-index: 3;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.55) 100%);
+    pointer-events: none;
+  }
+
+  /* ── HUD (stat bars) ── */
+  #hud {
+    position: fixed; bottom: 72px; right: 28px; z-index: 10;
+    display: none; flex-direction: column; align-items: flex-end; gap: 6px;
+  }
+  body.running #hud { display: flex; }
+
+  .stat-row { display: flex; align-items: center; gap: 10px; }
+  .stat-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
+    color: rgba(255,255,255,0.35); text-transform: uppercase;
+    min-width: 34px; text-align: right;
+  }
+  .stat-bar-wrap {
+    width: 80px; height: 3px;
+    background: rgba(255,255,255,0.2); border-radius: 2px; overflow: visible;
+  }
+  .stat-bar { height: 100%; border-radius: 2px; min-width: 0; transition: width 0.8s ease, background 0.8s ease; }
+  .stat-val {
+    font-size: 11px; font-weight: 600;
+    color: rgba(255,255,255,0.45); min-width: 32px; text-align: right;
+  }
+  .stat-divider {
+    width: 100%; height: 1px;
+    background: rgba(255,255,255,0.07); margin: 4px 0;
+  }
+
+  /* ── State machine countdown (browser only) ── */
+  #state-panel {
+    margin-top: 10px;
+    background: rgba(0,0,0,0.45);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px; padding: 10px 14px;
+    min-width: 190px;
+  }
+  #state-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.05em;
+    color: rgba(255,255,255,0.55); margin-bottom: 6px;
+  }
+  #consec-track {
+    display: flex; gap: 5px;
+  }
+  .consec-dot {
+    width: 18px; height: 4px; border-radius: 2px;
+    background: rgba(255,255,255,0.15);
+    transition: background 0.4s ease;
+  }
+  .consec-dot.hot   { background: #f87171; }
+  .consec-dot.cool  { background: #4ade80; }
+  #switch-hint {
+    font-size: 10px; color: rgba(255,255,255,0.3);
+    margin-top: 5px; text-align: right;
+  }
+
+  /* ── Status badge (bottom left) ── */
+  #status-badge {
+    position: fixed; bottom: 72px; left: 28px; z-index: 10;
+    display: none;
+  }
+  body.running #status-badge { display: block; }
+  #status-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* ── Clock ── */
+  #clock {
+    position: fixed; z-index: 10;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    pointer-events: none; transition: top 0.3s ease, bottom 0.3s ease, left 0.3s ease, right 0.3s ease;
+  }
+  #clock-date {
+    font-size: 11px; font-weight: 500; letter-spacing: 0.06em;
+    color: rgba(255,255,255,0.3);
+  }
+  #clock-time {
+    font-size: 13px; font-weight: 500; letter-spacing: 0.05em;
+    color: rgba(255,255,255,0.4);
+  }
+
+  /* ── Settings button ── */
+  #btn-settings {
+    position: fixed; top: 20px; right: 20px; z-index: 10; display: none;
+    background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px; padding: 7px 13px;
+    color: rgba(255,255,255,0.4); font-size: 12px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  body.running #btn-settings { display: block; }
+  #btn-settings:hover { color: rgba(255,255,255,0.8); background: rgba(0,0,0,0.55); }
+
+  /* ── Alert bar ── */
+  #alert-bar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    padding: 10px 20px; text-align: center; font-size: 13px; font-weight: 500;
+    transform: translateY(-100%); transition: transform 0.3s ease;
+    pointer-events: none;
+  }
+  #alert-bar.show { transform: translateY(0); }
+  #alert-bar.warn { background: rgba(220,38,38,0.85); color: #fff; border-bottom: 1px solid rgba(255,100,100,0.4); }
+  #alert-bar.ok   { background: rgba(22,101,52,0.85);  color: #fff; }
+
+  /* ── Setup overlay ── */
+  #setup {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.92); backdrop-filter: blur(12px);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #setup.hidden { display: none; }
+
+  .setup-card {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px; padding: 40px 48px;
+    width: 480px; max-width: 92vw;
+    max-height: 90vh; overflow-y: auto;
+    scrollbar-width: none; -ms-overflow-style: none;
+  }
+  .setup-card::-webkit-scrollbar { display: none; }
+  .setup-card h1 { font-size: 22px; font-weight: 600; color: #fff; letter-spacing: -0.3px; margin-bottom: 4px; }
+  .setup-card .sub { font-size: 13px; color: rgba(255,255,255,0.4); margin-bottom: 28px; }
+
+  .slot { margin-bottom: 18px; }
+  .slot label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.6); margin-bottom: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot-idle { background: #4ade80; }
+  .dot-high { background: #f87171; }
+
+  .drop-zone {
+    border: 1.5px dashed rgba(255,255,255,0.18); border-radius: 12px;
+    padding: 18px; text-align: center; cursor: pointer;
+    transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .drop-zone:hover { border-color: rgba(255,255,255,0.4); background: rgba(255,255,255,0.03); }
+  .drop-zone.has-image { border-style: solid; border-color: rgba(255,255,255,0.25); }
+  .drop-zone .preview { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0.4; border-radius: 10px; }
+  .drop-zone .dz-label { position: relative; z-index: 1; font-size: 13px; color: rgba(255,255,255,0.45); }
+  .drop-zone.has-image .dz-label { color: rgba(255,255,255,0.8); font-weight: 500; }
+  .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+  /* Saved indicator */
+  .saved-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; color: #4ade80; margin-left: auto;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .saved-badge.visible { opacity: 1; }
+  .saved-dot { width: 5px; height: 5px; border-radius: 50%; background: #4ade80; }
+
+  .threshold-row {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  }
+  .threshold-row label { font-size: 13px; color: rgba(255,255,255,0.5); white-space: nowrap; }
+  .threshold-row input[type="range"] { flex: 1; accent-color: #a78bfa; }
+  .threshold-row span { font-size: 13px; font-weight: 600; color: #a78bfa; min-width: 36px; text-align: right; }
+
+  .rule-hint {
+    font-size: 11px; color: rgba(255,255,255,0.25); margin-bottom: 24px; line-height: 1.6;
+  }
+
+  .btn-start {
+    width: 100%; padding: 14px;
+    background: linear-gradient(135deg, #6d28d9, #4f46e5);
+    border: none; border-radius: 12px;
+    color: #fff; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+  }
+  .btn-start:hover  { opacity: 0.9; }
+  .btn-start:active { transform: scale(0.98); }
+
+  .server-note { margin-top: 16px; font-size: 12px; color: rgba(255,255,255,0.28); text-align: center; line-height: 1.6; }
+  .server-note code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 4px; font-family: 'Cascadia Code', 'Fira Code', monospace; }
+
+  /* Server status indicator in setup */
+  #server-status-setup {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: rgba(255,255,255,0.35);
+    margin-top: 10px; justify-content: center;
+  }
+  #srv-dot { width: 6px; height: 6px; border-radius: 50%; background: #f87171; transition: background 0.3s; }
+  #srv-dot.ok { background: #4ade80; }
+
+  /* ── Appearance section ── */
+  .appear-section { margin-bottom: 20px; }
+  .appear-title {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+    color: rgba(255,255,255,0.3); margin-bottom: 10px;
+  }
+  .appear-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+  }
+  .appear-label {
+    font-size: 12px; color: rgba(255,255,255,0.5); min-width: 34px;
+  }
+  .appear-sublabel {
+    font-size: 11px; color: rgba(255,255,255,0.3); white-space: nowrap;
+  }
+  .appear-row input[type="color"] {
+    width: 28px; height: 28px; border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px; padding: 2px; background: transparent; cursor: pointer;
+  }
+  .appear-row input[type="range"] { flex: 1; accent-color: #a78bfa; }
+  .appear-row input[type="text"] {
+    width: 72px; background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 6px;
+    color: rgba(255,255,255,0.7); font-size: 12px; font-family: 'Cascadia Code','Fira Code',monospace;
+    padding: 4px 7px; outline: none;
+  }
+  .appear-row input[type="text"]:focus { border-color: rgba(255,255,255,0.35); }
+  .appear-val {
+    font-size: 11px; color: rgba(255,255,255,0.4); min-width: 30px; text-align: right;
+    font-family: 'Cascadia Code','Fira Code',monospace;
+  }
+
+  /* ── Corner picker ── */
+  .corner-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+  }
+  .corner-btn {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px; color: rgba(255,255,255,0.4); font-size: 13px;
+    cursor: pointer; padding: 5px 8px; transition: all 0.15s; line-height: 1;
+  }
+  .corner-btn:hover  { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.8); }
+  .corner-btn.active { background: rgba(167,139,250,0.2); border-color: #a78bfa; color: #a78bfa; }
+</style>
+<style id="dynamic-appearance"></style>
+</head>
+<body>
+
+<div id="wall-idle" class="no-image"></div>
+<div id="wall-high"  class="no-image"></div>
+<div id="vignette"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="stat-row">
+    <span class="stat-label">CPU</span>
+    <div class="stat-bar-wrap"><div class="stat-bar" id="bar-cpu"></div></div>
+    <span class="stat-val" id="val-cpu">—</span>
+  </div>
+  <div class="stat-row">
+    <span class="stat-label">GPU</span>
+    <div class="stat-bar-wrap"><div class="stat-bar" id="bar-gpu"></div></div>
+    <span class="stat-val" id="val-gpu">—</span>
+  </div>
+  <div class="stat-row" id="row-vram" style="display:none">
+    <span class="stat-label">VRAM</span>
+    <div class="stat-bar-wrap"><div class="stat-bar" id="bar-vram"></div></div>
+    <span class="stat-val" id="val-vram">—</span>
+  </div>
+  <div class="stat-row">
+    <span class="stat-label">RAM</span>
+    <div class="stat-bar-wrap"><div class="stat-bar" id="bar-mem"></div></div>
+    <span class="stat-val" id="val-mem">—</span>
+  </div>
+  <div class="stat-row">
+    <span class="stat-label">DISK</span>
+    <div class="stat-bar-wrap"><div class="stat-bar" id="bar-io"></div></div>
+    <span class="stat-val" id="val-io">—</span>
+  </div>
+  <div class="stat-row">
+    <span class="stat-label">SSD</span>
+    <div class="stat-bar-wrap"><div class="stat-bar" id="bar-disk"></div></div>
+    <span class="stat-val" id="val-disk">—</span>
+  </div>
+
+  <div class="stat-divider"></div>
+
+  <div class="stat-row">
+    <span class="stat-label">CPU°</span>
+    <div class="stat-bar-wrap"><div class="stat-bar" id="bar-ctemp"></div></div>
+    <span class="stat-val" id="val-ctemp">—</span>
+  </div>
+  <div class="stat-row">
+    <span class="stat-label">GPU°</span>
+    <div class="stat-bar-wrap"><div class="stat-bar" id="bar-gtemp"></div></div>
+    <span class="stat-val" id="val-gtemp">—</span>
+  </div>
+
+  <!-- State machine panel — hidden in Wallpaper Engine, visible in browser -->
+  <div id="state-panel">
+    <div id="state-label">Idle</div>
+    <div id="consec-track">
+      <div class="consec-dot" id="dot-0"></div>
+      <div class="consec-dot" id="dot-1"></div>
+      <div class="consec-dot" id="dot-2"></div>
+    </div>
+    <div id="switch-hint">next check in ~10s</div>
+  </div>
+</div>
+
+<!-- Status badge -->
+<div id="status-badge">
+  <div id="status-dot"></div>
+</div>
+
+<div id="clock">
+  <span id="clock-date"></span>
+  <span id="clock-time"></span>
+</div>
+<button id="btn-settings" onclick="showSetup()">⚙ Settings</button>
+
+<div id="alert-bar"></div>
+
+<!-- Setup -->
+<div id="setup">
+  <div class="setup-card">
+    <h1>WallpaperMon</h1>
+    <p class="sub">Dynamic wallpaper engine · C++ powered</p>
+
+    <div class="slot">
+      <label>
+        <span class="dot dot-idle"></span> Idle wallpaper
+        <span class="saved-badge" id="badge-idle"><span class="saved-dot"></span> saved</span>
+      </label>
+      <div class="drop-zone" id="zone-idle">
+        <div class="preview" id="prev-idle"></div>
+        <input type="file" accept="image/*" id="file-idle" onchange="loadImage('idle', this)">
+        <div class="dz-label" id="lbl-idle">Click or drag an image here</div>
+      </div>
+    </div>
+
+    <div class="slot">
+      <label>
+        <span class="dot dot-high"></span> High-load wallpaper
+        <span class="saved-badge" id="badge-high"><span class="saved-dot"></span> saved</span>
+      </label>
+      <div class="drop-zone" id="zone-high">
+        <div class="preview" id="prev-high"></div>
+        <input type="file" accept="image/*" id="file-high" onchange="loadImage('high', this)">
+        <div class="dz-label" id="lbl-high">Click or drag an image here</div>
+      </div>
+    </div>
+
+    <div class="threshold-row">
+      <label>Trigger threshold</label>
+      <input type="range" min="50" max="95" value="70" step="1" id="threshold-slider"
+             oninput="document.getElementById('threshold-val').textContent = this.value + '%'">
+      <span id="threshold-val">70%</span>
+    </div>
+    <div class="threshold-row">
+      <label>Poll interval</label>
+      <input type="range" min="1" max="30" value="3" step="1" id="poll-interval-slider"
+             oninput="onPollIntervalSlider(this.value)">
+      <span id="poll-interval-val">3s</span>
+    </div>
+    <p class="rule-hint">
+      Wallpaper switches when 2+ components exceed threshold for 3 consecutive polls.<br>
+      Same rule applies for switching back to idle.
+    </p>
+
+    <div class="appear-section">
+      <div class="appear-title">Appearance</div>
+      <div class="appear-row">
+        <span class="appear-label">Text</span>
+        <input type="color"  id="text-color-pick" value="#ffffff"
+               oninput="onColorPick('text', this.value)">
+        <span class="appear-sublabel">Opacity</span>
+        <input type="range"  id="text-opacity" min="0" max="1" step="0.01" value="0.45"
+               oninput="onOpacity('text', this.value)">
+        <input type="text"   id="text-hex" value="#ffffff" maxlength="7" placeholder="#ffffff"
+               oninput="onHexInput('text', this.value)">
+      </div>
+      <div class="appear-row">
+        <span class="appear-label">Bars</span>
+        <input type="color"  id="bar-color-pick" value="#ffffff"
+               oninput="onColorPick('bar', this.value)">
+        <span class="appear-sublabel">Opacity</span>
+        <input type="range"  id="bar-opacity" min="0" max="1" step="0.01" value="0.75"
+               oninput="onOpacity('bar', this.value)">
+        <input type="text"   id="bar-hex" value="#ffffff" maxlength="7" placeholder="#ffffff"
+               oninput="onHexInput('bar', this.value)">
+      </div>
+    </div>
+
+    <div class="appear-section">
+      <div class="appear-title">Layout</div>
+      <div class="appear-row">
+        <span class="appear-label">Text</span>
+        <span class="appear-sublabel">Size</span>
+        <input type="range" id="font-size-range" min="8" max="18" step="1" value="11"
+               oninput="onFontSize(this.value)">
+        <span class="appear-val" id="font-size-val">11px</span>
+      </div>
+      <div class="appear-row">
+        <span class="appear-label">Clock</span>
+        <span class="appear-sublabel">Size</span>
+        <input type="range" id="clock-size-range" min="8" max="28" step="1" value="13"
+               oninput="onClockFontSize(this.value)">
+        <span class="appear-val" id="clock-size-val">13px</span>
+      </div>
+      <div class="appear-row">
+        <span class="appear-label">Bar</span>
+        <span class="appear-sublabel">Width</span>
+        <input type="range" id="bar-width-range" min="40" max="160" step="4" value="80"
+               oninput="onBarDim('width', this.value)">
+        <span class="appear-val" id="bar-width-val">80px</span>
+      </div>
+      <div class="appear-row">
+        <span class="appear-label"></span>
+        <span class="appear-sublabel">Height</span>
+        <input type="range" id="bar-height-range" min="2" max="10" step="1" value="3"
+               oninput="onBarDim('height', this.value)">
+        <span class="appear-val" id="bar-height-val">3px</span>
+      </div>
+      <div class="appear-row">
+        <span class="appear-label">Clock</span>
+        <div class="corner-grid">
+          <button class="corner-btn active" data-corner="top-left"     onclick="onCorner('top-left')">↖</button>
+          <button class="corner-btn"        data-corner="top-right"    onclick="onCorner('top-right')">↗</button>
+          <button class="corner-btn"        data-corner="bottom-left"  onclick="onCorner('bottom-left')">↙</button>
+          <button class="corner-btn"        data-corner="bottom-right" onclick="onCorner('bottom-right')">↘</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-start" onclick="startMonitor()">Start Monitoring</button>
+
+    <div id="server-status-setup">
+      <div id="srv-dot"></div>
+      <span id="srv-label">Checking server…</span>
+    </div>
+
+    <p class="server-note">
+      Companion server must be running.<br>
+      <code>sysmon.exe</code> — add to Startup folder for auto-run.
+    </p>
+  </div>
+</div>
+
+<script>
+// ─── Wallpaper Engine detection ───────────────────────────────────────────────
+// window.wallpaperRegisterAudioListener is injected exclusively by Wallpaper Engine.
+// Any regular browser will not have it.
+const IS_WE = typeof window.wallpaperRegisterAudioListener !== 'undefined';
+
+// ─── Wallpaper Engine property listener ──────────────────────────────────────
+// WE calls this when the user changes a property in the sidebar.
+// Colors arrive as "R G B" strings with components in 0–1 range.
+window.wallpaperPropertyListener = {
+  applyUserProperties(props) {
+    if (props.textcolor) {
+      const [r,g,b] = props.textcolor.value.split(' ').map(v => parseFloat(v) * 255);
+      appear.textColor = rgbToHex(r, g, b);
+    }
+    if (props.textopacity !== undefined) appear.textOpacity = props.textopacity.value;
+    if (props.barcolor) {
+      const [r,g,b] = props.barcolor.value.split(' ').map(v => parseFloat(v) * 255);
+      appear.barColor = rgbToHex(r, g, b);
+    }
+    if (props.baropacity !== undefined) appear.barOpacity = props.baropacity.value;
+    applyAppearance();
+  }
+};
+
+// ─── Appearance state ─────────────────────────────────────────────────────────
+const appear = {
+  textColor: '#ffffff', textOpacity: 0.45,
+  barColor:  '#ffffff', barOpacity:  0.75,
+  fontSize:  11,
+  clockFontSize: 13,
+  barWidth:  80,
+  barHeight: 3,
+  clockCorner: 'top-left'
+};
+
+function hexToRgb(hex) {
+  const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+  return `${r},${g},${b}`;
+}
+function rgbToHex(r, g, b) {
+  return '#' + [r,g,b].map(v => Math.round(v).toString(16).padStart(2,'0')).join('');
+}
+function isValidHex(h) { return /^#[0-9a-fA-F]{6}$/.test(h); }
+
+function applyAppearance() {
+  const t = `rgba(${hexToRgb(appear.textColor)},${appear.textOpacity})`;
+  document.getElementById('dynamic-appearance').textContent = `
+    .stat-label,.stat-val,#state-label,#switch-hint { color: ${t} !important; font-size: ${appear.fontSize}px !important; }
+    #clock-time,#clock-date { color: ${t} !important; font-size: ${appear.clockFontSize}px !important; }
+    .stat-bar-wrap { width: ${appear.barWidth}px !important; height: ${appear.barHeight}px !important; }
+  `;
+  applyClockCorner(appear.clockCorner);
+  // Save to server (shared between browser and Wallpaper Engine)
+  fetch('http://localhost:8765/appearance', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(appear)
+  }).catch(() => {});
+  // Also save to localStorage as offline fallback
+  localStorage.setItem('wm_appear', JSON.stringify(appear));
+}
+
+function applyClockCorner(corner) {
+  const el = document.getElementById('clock');
+  const [v, h] = corner.split('-');
+  el.style.top    = v === 'top'    ? '20px' : 'auto';
+  el.style.bottom = v === 'bottom' ? '72px' : 'auto';
+  el.style.left   = h === 'left'   ? '28px' : 'auto';
+  el.style.right  = h === 'right'  ? '28px' : 'auto';
+  el.style.alignItems = h === 'right' ? 'flex-end' : 'flex-start';
+}
+
+function syncUI(type) {
+  const color   = appear[type + 'Color'];
+  const opacity = appear[type + 'Opacity'];
+  document.getElementById(`${type}-color-pick`).value  = color;
+  document.getElementById(`${type}-opacity`).value     = opacity;
+  document.getElementById(`${type}-hex`).value         = color;
+}
+
+function onColorPick(type, val) {
+  appear[type + 'Color'] = val;
+  document.getElementById(`${type}-hex`).value = val;
+  applyAppearance();
+}
+function onOpacity(type, val) {
+  appear[type + 'Opacity'] = parseFloat(val);
+  applyAppearance();
+}
+function onHexInput(type, val) {
+  if (!isValidHex(val)) return;
+  appear[type + 'Color'] = val;
+  document.getElementById(`${type}-color-pick`).value = val;
+  applyAppearance();
+}
+
+function onFontSize(val) {
+  appear.fontSize = parseInt(val);
+  document.getElementById('font-size-val').textContent = val + 'px';
+  applyAppearance();
+}
+
+function onClockFontSize(val) {
+  appear.clockFontSize = parseInt(val);
+  document.getElementById('clock-size-val').textContent = val + 'px';
+  applyAppearance();
+}
+
+function onBarDim(dim, val) {
+  appear['bar' + dim.charAt(0).toUpperCase() + dim.slice(1)] = parseInt(val);
+  document.getElementById(`bar-${dim}-val`).textContent = val + 'px';
+  applyAppearance();
+}
+
+function onCorner(corner) {
+  appear.clockCorner = corner;
+  document.querySelectorAll('.corner-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.corner === corner));
+  applyAppearance();
+}
+
+function syncLayoutUI() {
+  document.getElementById('font-size-range').value      = appear.fontSize;
+  document.getElementById('font-size-val').textContent  = appear.fontSize + 'px';
+  document.getElementById('clock-size-range').value     = appear.clockFontSize;
+  document.getElementById('clock-size-val').textContent = appear.clockFontSize + 'px';
+  document.getElementById('bar-width-range').value      = appear.barWidth;
+  document.getElementById('bar-width-val').textContent  = appear.barWidth + 'px';
+  document.getElementById('bar-height-range').value     = appear.barHeight;
+  document.getElementById('bar-height-val').textContent = appear.barHeight + 'px';
+  document.querySelectorAll('.corner-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.corner === appear.clockCorner));
+}
+
+async function loadAppearance() {
+  try {
+    const res = await fetch('http://localhost:8765/appearance', { signal: AbortSignal.timeout(2000) });
+    if (res.ok) {
+      const saved = await res.json();
+      if (saved && Object.keys(saved).length > 0) Object.assign(appear, saved);
+    }
+  } catch {
+    // Server offline — fall back to localStorage
+    try {
+      const saved = JSON.parse(localStorage.getItem('wm_appear') || 'null');
+      if (saved) Object.assign(appear, saved);
+    } catch {}
+  }
+  syncUI('text'); syncUI('bar');
+  syncLayoutUI();
+  applyAppearance();
+}
+
+// ─── App state ────────────────────────────────────────────────────────────────
+let statsTimer  = null;
+let statusTimer = null;
+let alertTimer  = null;
+let lastHighState = null;
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+window.addEventListener('load', async () => {
+  await loadAppearance();
+  if (IS_WE) {
+    // Wallpaper Engine: hide UI chrome, let HUD show via body.running
+    document.getElementById('btn-settings').style.display = 'none';
+    document.getElementById('setup').classList.add('hidden');
+    tryAutoStart();
+  } else {
+    // Browser: check server, auto-start if wallpapers saved, else show setup
+    tryAutoStart();
+    checkServerStatus();
+  }
+});
+
+async function tryAutoStart() {
+  try {
+    const res  = await fetch('http://localhost:8765/stats', { signal: AbortSignal.timeout(2000) });
+    const data = await res.json();
+
+    // Sync threshold and poll interval from server
+    document.getElementById('threshold-slider').value = data.threshold;
+    document.getElementById('threshold-val').textContent = data.threshold + '%';
+    if (data.poll_interval) {
+      document.getElementById('poll-interval-slider').value = data.poll_interval;
+      document.getElementById('poll-interval-val').textContent = data.poll_interval + 's';
+    }
+
+    if (data.wallpapers_saved) {
+      await Promise.all([loadFromServer('idle'), loadFromServer('high')]);
+      markSaved('idle');
+      markSaved('high');
+    } else if (!IS_WE) {
+      document.getElementById('setup').classList.remove('hidden');
+    }
+    // In WE always start so the HUD is visible even before wallpapers are configured
+    if (data.wallpapers_saved || IS_WE) startMonitor();
+  } catch {
+    if (IS_WE) startMonitor(); // still show HUD even if server is unreachable
+    else document.getElementById('setup').classList.remove('hidden');
+  }
+}
+
+async function loadFromServer(slot) {
+  try {
+    const res = await fetch(`http://localhost:8765/wallpaper/${slot}`, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const url  = URL.createObjectURL(blob);
+    applyWallpaper(slot, url, null);
+  } catch {}
+}
+
+// ─── Setup actions ────────────────────────────────────────────────────────────
+async function loadImage(slot, input) {
+  const file = input.files[0];
+  if (!file) return;
+
+  // Show preview immediately
+  const url = URL.createObjectURL(file);
+  applyWallpaper(slot, url, file.name);
+
+  // Upload to server for persistence
+  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+  try {
+    const r = await fetch(`http://localhost:8765/wallpaper/${slot}?ext=${ext}`, {
+      method: 'POST',
+      headers: { 'Content-Type': file.type || 'application/octet-stream' },
+      body: await file.arrayBuffer()
+    });
+    if (r.ok) markSaved(slot);
+  } catch {
+    // Server not running — wallpaper shows locally but won't persist
+  }
+}
+
+function applyWallpaper(slot, url, filename) {
+  const wallId = slot === 'idle' ? 'wall-idle' : 'wall-high';
+  document.getElementById(wallId).style.backgroundImage = `url(${url})`;
+  document.getElementById(wallId).classList.remove('no-image');
+  document.getElementById(`prev-${slot}`).style.backgroundImage = `url(${url})`;
+  document.getElementById(`zone-${slot}`).classList.add('has-image');
+  if (filename) document.getElementById(`lbl-${slot}`).textContent = filename;
+}
+
+function markSaved(slot) {
+  document.getElementById(`badge-${slot}`).classList.add('visible');
+  if (slot === 'idle') document.getElementById('lbl-idle').textContent = 'Saved on server';
+  else                 document.getElementById('lbl-high').textContent = 'Saved on server';
+}
+
+function showSetup() {
+  document.getElementById('setup').classList.remove('hidden');
+  checkServerStatus();
+}
+
+function onPollIntervalSlider(val) {
+  document.getElementById('poll-interval-val').textContent = val + 's';
+}
+
+async function startMonitor() {
+  // Sync threshold and poll interval to server
+  const threshold     = parseInt(document.getElementById('threshold-slider').value);
+  const poll_interval = parseInt(document.getElementById('poll-interval-slider').value);
+  try {
+    await fetch('http://localhost:8765/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ threshold, poll_interval })
+    });
+  } catch {}
+
+  document.getElementById('setup').classList.add('hidden');
+  document.body.classList.add('running');
+
+  // Hide state panel in WE (redundant safety check)
+  if (IS_WE) document.getElementById('state-panel').style.display = 'none';
+
+  clearInterval(statsTimer);
+  clearInterval(statusTimer);
+
+  pollStats();
+  statsTimer = setInterval(pollStats, 3000);
+
+  if (!IS_WE) {
+    pollStatus();
+    statusTimer = setInterval(pollStatus, 2000);
+  }
+}
+
+// ─── Server status check (setup screen only) ─────────────────────────────────
+async function checkServerStatus() {
+  const dot   = document.getElementById('srv-dot');
+  const label = document.getElementById('srv-label');
+  try {
+    await fetch('http://localhost:8765/stats', { signal: AbortSignal.timeout(1500) });
+    dot.classList.add('ok');
+    label.textContent = 'Server connected';
+  } catch {
+    dot.classList.remove('ok');
+    label.textContent = 'Server offline — start sysmon.exe';
+  }
+}
+
+// ─── Stats poll ───────────────────────────────────────────────────────────────
+async function pollStats() {
+  try {
+    const res = await fetch('http://localhost:8765/stats', { signal: AbortSignal.timeout(3000) });
+    const d   = await res.json();
+    updateBars(d);
+    evaluateWallpaper(d);
+    setStatus('connected');
+  } catch {
+    setStatus('disconnected');
+  }
+}
+
+function barColor(pct, threshold) {
+  if (pct < threshold)      return `rgba(${hexToRgb(appear.barColor)},${appear.barOpacity})`;
+  if (pct < threshold + 15) return '#fb923c';
+  return '#f87171';
+}
+function tempColor(c) { return `rgba(${hexToRgb(appear.barColor)},${appear.barOpacity})`; }
+
+function updateBars(d) {
+  // Show/hide VRAM row
+  document.getElementById('row-vram').style.display = d.vram_available ? 'flex' : 'none';
+
+  const active = [
+    ['cpu', d.cpu], ['gpu', d.gpu], ['mem', d.memory], ['io', d.disk_io]
+  ];
+  if (d.vram_available) active.push(['vram', d.vram]);
+  for (const [k, raw] of active) {
+    const pct = Math.round(raw || 0);
+    const bar = document.getElementById(`bar-${k}`);
+    bar.style.width      = pct > 0 ? Math.max(pct, 4) + '%' : '0%';
+    bar.style.background = barColor(pct, d.threshold);
+    document.getElementById(`val-${k}`).textContent = pct + '%';
+  }
+  // Disk space — uses bar color at reduced opacity (stats only, no threshold)
+  const spc = Math.round(d.disk || 0);
+  document.getElementById('bar-disk').style.width       = spc + '%';
+  document.getElementById('bar-disk').style.background  = `rgba(${hexToRgb(appear.barColor)},${Math.max(appear.barOpacity - 0.25, 0.1)})`;
+  document.getElementById('val-disk').textContent        = spc + '%';
+
+  // Temperatures — bar scaled to 100°C max, °C suffix
+  for (const [id, val] of [['ctemp', d.cpu_temp], ['gtemp', d.gpu_temp]]) {
+    const bar = document.getElementById(`bar-${id}`);
+    const lbl = document.getElementById(`val-${id}`);
+    if (val == null || val < 0) {
+      bar.style.width = '0%';
+      lbl.textContent = 'N/A';
+    } else {
+      const c = Math.round(val);
+      bar.style.width      = Math.max(Math.min(c, 100), 4) + '%';
+      bar.style.background = tempColor(c);
+      lbl.textContent      = c + '°C';
+    }
+  }
+}
+
+function evaluateWallpaper(d) {
+  const isHigh = d.state === 'high_load';
+  if (isHigh === lastHighState) return;
+  lastHighState = isHigh;
+  document.body.classList.toggle('high-load', isHigh);
+  if (isHigh) showAlert('High load — wallpaper switched', 'warn');
+  else        showAlert('Load normalised — wallpaper restored', 'ok');
+}
+
+// ─── Status / countdown poll (browser only) ──────────────────────────────────
+async function pollStatus() {
+  try {
+    const res = await fetch('http://localhost:8765/status', { signal: AbortSignal.timeout(2000) });
+    const d   = await res.json();
+    updateStatePanel(d);
+  } catch {}
+}
+
+function updateStatePanel(d) {
+  const label = document.getElementById('state-label');
+  const hint  = document.getElementById('switch-hint');
+  const dots  = [
+    document.getElementById('dot-0'),
+    document.getElementById('dot-1'),
+    document.getElementById('dot-2')
+  ];
+  const needed = d.consecutive_needed || 3;
+
+  // Reset dots
+  dots.forEach(dot => { dot.classList.remove('hot', 'cool'); });
+
+  if (d.state === 'idle') {
+    const hot = Math.min(d.consecutive_hot, needed);
+    if (hot === 0) {
+      label.textContent = 'Idle';
+      hint.textContent  = `next check in ~${d.poll_interval_s}s`;
+    } else {
+      label.textContent = `Load building — ${hot}/${needed} triggers`;
+      hint.textContent  = `switches in ~${d.seconds_until_switch}s`;
+      for (let i = 0; i < hot; i++) dots[i].classList.add('hot');
+    }
+  } else {
+    const cool = Math.min(d.consecutive_cool, needed);
+    if (cool === 0) {
+      label.textContent = 'High load active';
+      hint.textContent  = `cooldown: 0/${needed} checks`;
+    } else {
+      label.textContent = `Cooling down — ${cool}/${needed} checks`;
+      hint.textContent  = `returns in ~${d.seconds_until_switch}s`;
+      for (let i = 0; i < cool; i++) dots[i].classList.add('cool');
+    }
+  }
+}
+
+// ─── Status badge ─────────────────────────────────────────────────────────────
+function setStatus(state) {
+  document.getElementById('status-dot').style.background =
+    state === 'connected' ? 'rgba(255,255,255,0.7)' : '#f87171';
+}
+
+// ─── Alert flash ─────────────────────────────────────────────────────────────
+function showAlert(msg, type) {
+  if (IS_WE) return;
+  const bar = document.getElementById('alert-bar');
+  bar.textContent = msg;
+  bar.className   = `show ${type}`;
+  clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => bar.classList.remove('show'), 4500);
+}
+
+// ─── Drag-and-drop on setup zones ────────────────────────────────────────────
+['idle', 'high'].forEach(slot => {
+  const zone = document.getElementById(`zone-${slot}`);
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.style.borderColor = 'rgba(255,255,255,0.5)'; });
+  zone.addEventListener('dragleave', () => { zone.style.borderColor = ''; });
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.style.borderColor = '';
+    const file = e.dataTransfer.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const dt = new DataTransfer(); dt.items.add(file);
+    const input = document.getElementById(`file-${slot}`);
+    input.files = dt.files;
+    loadImage(slot, input);
+  });
+});
+
+// ─── Hot reload ───────────────────────────────────────────────────────────────
+(function watchVersion() {
+  let lastMtime = null;
+  async function check() {
+    try {
+      const res = await fetch('http://localhost:8765/version', { signal: AbortSignal.timeout(1000) });
+      const { mtime } = await res.json();
+      if (lastMtime === null) { lastMtime = mtime; }
+      else if (mtime !== lastMtime)  { location.reload(); }
+    } catch {}
+    setTimeout(check, 3000);
+  }
+  check();
+})();
+
+// ─── Clock ────────────────────────────────────────────────────────────────────
+(function tickClock() {
+  const now = new Date();
+  const days  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  const s = String(now.getSeconds()).padStart(2, '0');
+  document.getElementById('clock-time').textContent = `${h}:${m}:${s}`;
+  document.getElementById('clock-date').textContent =
+    `${days[now.getDay()]}  ${months[now.getMonth()]} ${now.getDate()}  ${now.getFullYear()}`;
+  setTimeout(tickClock, 1000);
+})();
+</script>
+</body>
+</html>

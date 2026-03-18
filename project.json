@@ -1,0 +1,42 @@
+{
+  "file": "wallpapermon.html",
+  "title": "WallpaperMon",
+  "type": "web",
+  "version": 2,
+  "visibility": "private",
+  "general": {
+    "supportsaudioprocessing": false,
+    "properties": {
+      "textcolor": {
+        "order": 1,
+        "text": "Text Color",
+        "type": "color",
+        "value": "1 1 1"
+      },
+      "textopacity": {
+        "order": 2,
+        "text": "Text Opacity",
+        "type": "slider",
+        "min": 0.0,
+        "max": 1.0,
+        "precision": 2,
+        "value": 0.45
+      },
+      "barcolor": {
+        "order": 3,
+        "text": "Bar Color",
+        "type": "color",
+        "value": "1 1 1"
+      },
+      "baropacity": {
+        "order": 4,
+        "text": "Bar Opacity",
+        "type": "slider",
+        "min": 0.0,
+        "max": 1.0,
+        "precision": 2,
+        "value": 0.75
+      }
+    }
+  }
+}

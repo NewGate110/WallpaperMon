@@ -1,0 +1,18 @@
+# Build output
+build/
+sysmon.exe
+
+# vcpkg runtime DLLs (produced during build)
+brotlicommon.dll
+brotlidec.dll
+brotlienc.dll
+
+# Auto-generated runtime files (user-specific)
+config.json
+appearance.json
+
+# User-uploaded wallpaper images
+wallpapers/
+
+# Claude Code memory
+.claude/

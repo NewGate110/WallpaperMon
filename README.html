@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WallpaperMon — Documentation</title>
+<style>
+  :root {
+    --bg:        #0d1117;
+    --bg2:       #161b22;
+    --bg3:       #21262d;
+    --border:    #30363d;
+    --text:      #e6edf3;
+    --muted:     #8b949e;
+    --accent:    #a78bfa;
+    --accent2:   #58a6ff;
+    --green:     #3fb950;
+    --orange:    #f0883e;
+    --red:       #f85149;
+    --code-bg:   #161b22;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, 'Segoe UI', system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  /* ── Layout ── */
+  .page { display: flex; min-height: 100vh; }
+
+  nav {
+    width: 260px; min-width: 260px;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 28px 0;
+    position: sticky; top: 0; height: 100vh;
+    overflow-y: auto; flex-shrink: 0;
+  }
+
+  .nav-logo {
+    padding: 0 24px 24px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .nav-logo h2 { font-size: 16px; font-weight: 700; color: var(--text); }
+  .nav-logo p  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .nav-section {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--muted);
+    padding: 12px 24px 4px;
+  }
+
+  nav a {
+    display: block; padding: 6px 24px;
+    color: var(--muted); text-decoration: none;
+    font-size: 13px; border-left: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  nav a:hover { color: var(--text); background: var(--bg3); }
+  nav a.active { color: var(--accent); border-left-color: var(--accent); background: rgba(167,139,250,0.06); }
+
+  main {
+    flex: 1; max-width: 860px;
+    padding: 48px 56px 80px;
+    overflow-x: hidden;
+  }
+
+  /* ── Typography ── */
+  h1 { font-size: 32px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 10px; }
+  h2 { font-size: 22px; font-weight: 700; margin: 48px 0 14px; padding-bottom: 8px;
+       border-bottom: 1px solid var(--border); }
+  h3 { font-size: 16px; font-weight: 600; margin: 28px 0 10px; color: var(--accent2); }
+  h4 { font-size: 14px; font-weight: 600; margin: 20px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+
+  p  { margin-bottom: 14px; color: var(--text); }
+  ul, ol { margin: 0 0 14px 22px; }
+  li { margin-bottom: 5px; }
+
+  a { color: var(--accent2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  strong { color: var(--text); font-weight: 600; }
+
+  .lead {
+    font-size: 17px; color: var(--muted); margin-bottom: 28px; line-height: 1.6;
+  }
+
+  hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+
+  /* ── Hero ── */
+  .hero {
+    background: linear-gradient(135deg, rgba(167,139,250,0.08) 0%, rgba(88,166,255,0.05) 100%);
+    border: 1px solid var(--border); border-radius: 14px;
+    padding: 32px 36px; margin-bottom: 40px;
+  }
+  .hero h1 { background: linear-gradient(90deg, #a78bfa, #58a6ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .hero .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 3px 10px;
+    border-radius: 20px; letter-spacing: 0.04em;
+  }
+  .badge-purple { background: rgba(167,139,250,0.15); color: #a78bfa; border: 1px solid rgba(167,139,250,0.3); }
+  .badge-blue   { background: rgba(88,166,255,0.12);  color: #58a6ff; border: 1px solid rgba(88,166,255,0.25); }
+  .badge-green  { background: rgba(63,185,80,0.12);   color: #3fb950; border: 1px solid rgba(63,185,80,0.25); }
+  .badge-gray   { background: rgba(139,148,158,0.12); color: #8b949e; border: 1px solid rgba(139,148,158,0.2); }
+
+  /* ── Code ── */
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px 20px; overflow-x: auto;
+    margin: 14px 0 20px; font-size: 13px; line-height: 1.6;
+  }
+  code {
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  }
+  :not(pre) > code {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 5px; padding: 2px 7px; font-size: 12.5px; color: #e6edf3;
+  }
+  .kw  { color: #ff7b72; }
+  .str { color: #a5d6ff; }
+  .cm  { color: #8b949e; font-style: italic; }
+  .fn  { color: #d2a8ff; }
+  .num { color: #f2cc60; }
+
+  /* ── Tables ── */
+  .table-wrap { overflow-x: auto; margin: 14px 0 22px; border-radius: 10px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th {
+    background: var(--bg3); text-align: left;
+    padding: 10px 16px; color: var(--muted);
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    border-bottom: 1px solid var(--border);
+  }
+  td { padding: 10px 16px; border-bottom: 1px solid rgba(48,54,61,0.5); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* ── Cards ── */
+  .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 16px 0 24px; }
+  .card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 20px;
+  }
+  .card-icon { font-size: 22px; margin-bottom: 8px; }
+  .card h4   { color: var(--text); margin: 0 0 5px; font-size: 14px; text-transform: none; letter-spacing: 0; }
+  .card p    { font-size: 13px; color: var(--muted); margin: 0; }
+
+  /* ── Callouts ── */
+  .callout {
+    border-radius: 10px; padding: 14px 18px; margin: 18px 0;
+    font-size: 13.5px; border-left: 3px solid;
+  }
+  .callout-note   { background: rgba(88,166,255,0.07);  border-color: #58a6ff; }
+  .callout-tip    { background: rgba(63,185,80,0.07);   border-color: #3fb950; }
+  .callout-warn   { background: rgba(240,136,62,0.07);  border-color: #f0883e; }
+  .callout strong { display: block; margin-bottom: 3px; }
+  .callout-note strong  { color: #58a6ff; }
+  .callout-tip strong   { color: #3fb950; }
+  .callout-warn strong  { color: #f0883e; }
+
+  /* ── Step list ── */
+  .steps { list-style: none; margin: 0 0 20px; padding: 0; counter-reset: step; }
+  .steps li {
+    counter-increment: step;
+    display: flex; gap: 14px; align-items: flex-start;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .steps li:last-child { border-bottom: none; }
+  .steps li::before {
+    content: counter(step);
+    min-width: 26px; height: 26px; border-radius: 50%;
+    background: rgba(167,139,250,0.15); border: 1px solid rgba(167,139,250,0.35);
+    color: var(--accent); font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+
+  /* ── HUD diagram ── */
+  .hud-preview {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 24px; font-size: 13px;
+    display: inline-flex; flex-direction: column; gap: 8px;
+    margin: 14px 0 22px;
+  }
+  .hud-row { display: flex; align-items: center; gap: 10px; }
+  .hud-label { color: var(--muted); min-width: 44px; text-align: right; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; }
+  .hud-track { width: 80px; height: 3px; background: rgba(255,255,255,0.1); border-radius: 2px; position: relative; }
+  .hud-fill  { height: 100%; border-radius: 2px; }
+  .hud-val   { color: var(--muted); font-size: 11px; min-width: 36px; }
+  .hud-div   { border-top: 1px solid rgba(255,255,255,0.06); margin: 2px 0; }
+  .fill-ok     { background: rgba(255,255,255,0.75); }
+  .fill-warn   { background: #f0883e; }
+  .fill-hot    { background: #f85149; }
+  .fill-info   { background: rgba(255,255,255,0.4); }
+
+  /* ── File tree ── */
+  .tree {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px 22px; font-family: 'Cascadia Code','Fira Code',monospace;
+    font-size: 13px; line-height: 1.9; margin: 14px 0 20px;
+  }
+  .tree .dir  { color: var(--accent2); }
+  .tree .file { color: var(--text); }
+  .tree .note { color: var(--muted); }
+
+  /* ── Footer ── */
+  footer {
+    text-align: center; padding: 32px;
+    color: var(--muted); font-size: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  @media (max-width: 900px) {
+    nav { display: none; }
+    main { padding: 32px 24px 60px; }
+    .card-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- Sidebar nav -->
+<nav>
+  <div class="nav-logo">
+    <h2>WallpaperMon</h2>
+    <p>System Monitor Wallpaper</p>
+  </div>
+  <div class="nav-section">Getting Started</div>
+  <a href="#overview">Overview</a>
+  <a href="#requirements">Requirements</a>
+  <a href="#structure">Project Structure</a>
+  <a href="#building">Building</a>
+  <a href="#firstrun">First Run</a>
+  <div class="nav-section">Usage</div>
+  <a href="#wallpaper-engine">Wallpaper Engine</a>
+  <a href="#hud">HUD Reference</a>
+  <a href="#appearance">Appearance Settings</a>
+  <a href="#hotreload">Hot Reload</a>
+  <div class="nav-section">Reference</div>
+  <a href="#api">API Reference</a>
+  <a href="#tray">Tray Icon</a>
+  <a href="#troubleshooting">Troubleshooting</a>
+</nav>
+
+<!-- Main content -->
+<main>
+
+  <!-- Hero -->
+  <div class="hero">
+    <h1>WallpaperMon</h1>
+    <p class="lead">A dynamic desktop wallpaper that monitors real-time system performance and automatically switches when your PC is under heavy load. Powered by a C++ backend and a self-contained HTML/JS frontend built for Wallpaper Engine.</p>
+    <div class="badges">
+      <span class="badge badge-purple">Windows 10 / 11</span>
+      <span class="badge badge-blue">C++17 · MSVC</span>
+      <span class="badge badge-green">Wallpaper Engine</span>
+      <span class="badge badge-gray">localhost:8765</span>
+    </div>
+  </div>
+
+  <!-- Overview -->
+  <h2 id="overview">How It Works</h2>
+  <p>A lightweight C++ background process (<code>sysmon.exe</code>) polls system metrics at a configurable interval (default 3 seconds) and exposes them through a local HTTP server on port <code>8765</code>. The HTML frontend (<code>wallpapermon.html</code>) polls this server every 3 seconds and renders a live HUD as your desktop wallpaper.</p>
+
+  <h3>Wallpaper Switch Logic</h3>
+  <p>A hysteresis state machine prevents rapid flickering between wallpapers:</p>
+  <ul>
+    <li><strong>Trigger:</strong> 2 or more tracked components exceed your threshold for <strong>3 consecutive polls</strong> (configurable interval — ~9 seconds at the 3s default)</li>
+    <li><strong>Recover:</strong> Same rule in reverse — 3 consecutive polls below threshold before switching back to idle</li>
+  </ul>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Component</th><th>Source</th><th>Counted in threshold</th></tr></thead>
+      <tbody>
+        <tr><td>CPU</td><td>PDH — Processor(_Total) % Processor Time</td><td>✅ Yes</td></tr>
+        <tr><td>GPU</td><td>NVML (NVIDIA) or PDH GPU Engine (AMD/Intel)</td><td>✅ Yes</td></tr>
+        <tr><td>VRAM</td><td>NVML <code>nvmlDeviceGetMemoryInfo</code></td><td>✅ Yes — NVIDIA only</td></tr>
+        <tr><td>RAM</td><td><code>GlobalMemoryStatusEx</code></td><td>✅ Yes</td></tr>
+        <tr><td>Disk I/O</td><td>PDH — PhysicalDisk(_Total) % Disk Time</td><td>✅ Yes</td></tr>
+        <tr><td>SSD Usage</td><td><code>GetDiskFreeSpaceExW</code> on C:\</td><td>❌ Info only</td></tr>
+        <tr><td>CPU °C</td><td>PDH — Thermal Zone Information(*) Temperature (max, K→°C)</td><td>❌ Info only</td></tr>
+        <tr><td>GPU °C</td><td>NVML <code>nvmlDeviceGetTemperature</code></td><td>❌ Info only</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-grid">
+    <div class="card">
+      <div class="card-icon">🖥️</div>
+      <h4>Idle State</h4>
+      <p>Load is low. Idle wallpaper is displayed. State machine monitors for sustained high load.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🔥</div>
+      <h4>High Load State</h4>
+      <p>2+ components over threshold for 3 consecutive polls. High-load wallpaper switches in with a smooth fade.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">📊</div>
+      <h4>Live HUD</h4>
+      <p>Always-on stat bars for 8 metrics with dynamic colour coding relative to your threshold.</p>
+    </div>
+    <div class="card">
+      <div class="card-icon">🔄</div>
+      <h4>Hot Reload</h4>
+      <p>Edit the HTML file and Wallpaper Engine reloads automatically within 3 seconds.</p>
+    </div>
+  </div>
+
+  <!-- Requirements -->
+  <h2 id="requirements">Requirements</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Requirement</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Windows 10 / 11</strong></td><td>64-bit required</td></tr>
+        <tr><td><strong>Visual Studio 2022</strong></td><td>MSVC C++ toolchain — install "Desktop development with C++"</td></tr>
+        <tr><td><strong>CMake</strong></td><td>Install via VS Installer → Individual Components → "C++ CMake tools for Windows"</td></tr>
+        <tr><td><strong>vcpkg</strong></td><td>Installed automatically by <code>setup.ps1</code> if not found at <code>C:\vcpkg</code></td></tr>
+        <tr><td><strong>Wallpaper Engine</strong></td><td>Available on Steam — required for desktop wallpaper mode</td></tr>
+        <tr><td><strong>NVIDIA GPU</strong></td><td>Optional. Enables VRAM, GPU temperature, and more accurate GPU utilisation via NVML</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout callout-tip">
+    <strong>NVIDIA drivers</strong>
+    NVML is bundled with standard NVIDIA display drivers — no separate SDK installation required. <code>sysmon.exe</code> loads it dynamically at startup and silently falls back to PDH if unavailable.
+  </div>
+
+  <!-- Structure -->
+  <h2 id="structure">Project Structure</h2>
+  <div class="tree">
+    <span class="dir">wallpaper-engine-v2/</span><br>
+    ├── <span class="file">sysmon.cpp</span>          <span class="note">← C++ backend: metrics, HTTP server, tray icon</span><br>
+    ├── <span class="file">CMakeLists.txt</span>       <span class="note">← Build config (MSVC, Release, /O2 /GL /LTCG)</span><br>
+    ├── <span class="file">setup.ps1</span>            <span class="note">← One-click build and setup script</span><br>
+    ├── <span class="file">sysmon.exe</span>           <span class="note">← Compiled backend (output of build)</span><br>
+    ├── <span class="file">wallpapermon.html</span>    <span class="note">← Frontend wallpaper — point Wallpaper Engine here</span><br>
+    ├── <span class="file">project.json</span>         <span class="note">← Wallpaper Engine descriptor</span><br>
+    ├── <span class="file">launch.bat</span>           <span class="note">← Starts server and opens HTML</span><br>
+    ├── <span class="file">brotli*.dll</span>          <span class="note">← Runtime deps from cpp-httplib (vcpkg)</span><br>
+    ├── <span class="file">config.json</span>          <span class="note">← Auto-generated: threshold, poll interval + wallpaper paths</span><br>
+    ├── <span class="file">appearance.json</span>      <span class="note">← Auto-generated: HUD appearance settings</span><br>
+    ├── <span class="dir">resources/</span><br>
+    │   ├── <span class="file">icon.ico</span>         <span class="note">← Application icon</span><br>
+    │   └── <span class="file">sysmon.rc</span>        <span class="note">← Windows resource (embeds icon into exe)</span><br>
+    └── <span class="dir">wallpapers/</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;├── <span class="file">idle.&lt;ext&gt;</span>       <span class="note">← Saved idle wallpaper (any format: jpg, png, webp, etc.)</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;└── <span class="file">high.&lt;ext&gt;</span>       <span class="note">← Saved high-load wallpaper</span><br>
+  </div>
+
+  <!-- Building -->
+  <h2 id="building">Building</h2>
+
+  <h3>Option A — Automated (recommended)</h3>
+  <p>Run the setup script from the project root. It handles vcpkg installation, dependency installation, CMake configuration, compilation, and copying the exe to the project root.</p>
+  <pre><code><span class="fn">.\setup.ps1</span></code></pre>
+  <p>Custom vcpkg location:</p>
+  <pre><code><span class="fn">.\setup.ps1</span> <span class="kw">-VcpkgPath</span> <span class="str">"D:\tools\vcpkg"</span></code></pre>
+
+  <h3>Option B — Manual</h3>
+  <pre><code><span class="cm"># Install dependencies</span>
+vcpkg install cpp-httplib:x64-windows nlohmann-json:x64-windows
+
+<span class="cm"># Configure</span>
+cmake -B build -S . `
+  -DCMAKE_TOOLCHAIN_FILE=<span class="str">"C:\vcpkg\scripts\buildsystems\vcpkg.cmake"</span> `
+  -DCMAKE_BUILD_TYPE=Release
+
+<span class="cm"># Build</span>
+cmake --build build --config Release
+
+<span class="cm"># Copy to dist</span>
+Copy-Item build\Release\sysmon.exe sysmon.exe -Force</code></pre>
+
+  <!-- First Run -->
+  <h2 id="firstrun">First Run</h2>
+  <ol class="steps">
+    <li>Start <code>sysmon.exe</code>. It runs silently — look for the icon in the system tray (bottom-right, click <strong>^</strong> if hidden).</li>
+    <li>Open <code>wallpapermon.html</code> in your browser.</li>
+    <li>On the setup screen, upload your <strong>idle wallpaper</strong> (normal load) and <strong>high-load wallpaper</strong>. Set your threshold (default 70%) and poll interval (default 3s), then click <strong>Start Monitoring</strong>. Any image format is supported (jpg, png, webp, gif, bmp).</li>
+    <li>Wallpapers are saved to <code>wallpapers\</code> on the server — safe from accidental deletion of your originals.</li>
+  </ol>
+
+  <h3>Auto-start on Boot</h3>
+  <p><code>setup.ps1</code> offers to create a startup shortcut automatically. To do it manually:</p>
+  <ol>
+    <li>Press <code>Win + R</code>, type <code>shell:startup</code>, press Enter</li>
+    <li>Create a shortcut to <code>sysmon.exe</code> in that folder</li>
+  </ol>
+
+  <!-- Wallpaper Engine -->
+  <h2 id="wallpaper-engine">Wallpaper Engine Setup</h2>
+  <ol class="steps">
+    <li>Open Wallpaper Engine and click the folder icon → <strong>Open Wallpaper from Disk</strong>.</li>
+    <li>Navigate to the project root folder and select <code>wallpapermon.html</code>.</li>
+    <li>Wallpaper Engine recognises it as a Web wallpaper via <code>project.json</code> automatically.</li>
+    <li>Make sure <code>sysmon.exe</code> is already running in the tray before WE loads the page.</li>
+  </ol>
+
+  <h3>What Changes in Wallpaper Engine Mode</h3>
+  <ul>
+    <li>Setup overlay and Settings button are hidden</li>
+    <li>State machine countdown panel is hidden</li>
+    <li>Wallpaper-switch alert banners are suppressed</li>
+    <li>HUD and clock are always visible at the bottom-right and chosen corner</li>
+  </ul>
+
+  <div class="callout callout-note">
+    <strong>WE Sidebar Properties</strong>
+    The Wallpaper Engine sidebar exposes four quick properties: Text Color, Text Opacity, Bar Color, and Bar Opacity. For full control including font size, clock size, bar dimensions, and clock position, open <code>wallpapermon.html</code> in a browser and use the <strong>⚙ Settings</strong> panel.
+  </div>
+
+  <!-- HUD -->
+  <h2 id="hud">HUD Reference</h2>
+  <p>The HUD sits in the bottom-right corner (above the taskbar). Each row shows a label, a bar, and a numeric value.</p>
+
+  <div class="hud-preview">
+    <div class="hud-row">
+      <span class="hud-label">CPU</span>
+      <div class="hud-track"><div class="hud-fill fill-ok" style="width:35%"></div></div>
+      <span class="hud-val">35%</span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">GPU</span>
+      <div class="hud-track"><div class="hud-fill fill-ok" style="width:28%"></div></div>
+      <span class="hud-val">28%</span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">VRAM</span>
+      <div class="hud-track"><div class="hud-fill fill-ok" style="width:52%"></div></div>
+      <span class="hud-val">52%</span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">RAM</span>
+      <div class="hud-track"><div class="hud-fill fill-warn" style="width:74%"></div></div>
+      <span class="hud-val">74%</span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">DISK</span>
+      <div class="hud-track"><div class="hud-fill fill-ok" style="width:12%"></div></div>
+      <span class="hud-val">12%</span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">SSD</span>
+      <div class="hud-track"><div class="hud-fill fill-info" style="width:83%"></div></div>
+      <span class="hud-val">83%</span>
+    </div>
+    <div class="hud-div"></div>
+    <div class="hud-row">
+      <span class="hud-label">CPU°</span>
+      <div class="hud-track"><div class="hud-fill fill-ok" style="width:58%"></div></div>
+      <span class="hud-val">58°C</span>
+    </div>
+    <div class="hud-row">
+      <span class="hud-label">GPU°</span>
+      <div class="hud-track"><div class="hud-fill fill-warn" style="width:71%"></div></div>
+      <span class="hud-val">71°C</span>
+    </div>
+  </div>
+
+  <h3>Bar Colour Coding</h3>
+  <ul>
+    <li><strong style="color:#e6edf3">White</strong> — below threshold (your chosen bar colour)</li>
+    <li><strong style="color:#f0883e">Orange</strong> — between threshold and threshold + 15%</li>
+    <li><strong style="color:#f85149">Red</strong> — above threshold + 15%</li>
+  </ul>
+  <p>Temperature and SSD bars always use your chosen bar colour at a reduced opacity (info only).</p>
+
+  <!-- Appearance -->
+  <h2 id="appearance">Appearance Settings</h2>
+  <p>Open the <strong>⚙ Settings</strong> button (visible in browser) to customise the HUD. All changes are saved to <code>appearance.json</code> on the server and automatically applied the next time either the browser or Wallpaper Engine loads the page.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Setting</th><th>Range</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td>Text Color</td><td>Color picker / HEX</td><td>Color for all HUD labels, values, clock, and date</td></tr>
+        <tr><td>Text Opacity</td><td>0 – 1</td><td>Opacity of all HUD text</td></tr>
+        <tr><td>Bar Color</td><td>Color picker / HEX</td><td>Base color of stat bars when below threshold</td></tr>
+        <tr><td>Bar Opacity</td><td>0 – 1</td><td>Opacity of stat bars in their base (below threshold) state</td></tr>
+        <tr><td>Text Size</td><td>8 – 18 px</td><td>Font size for HUD stat labels and values</td></tr>
+        <tr><td>Clock Size</td><td>8 – 28 px</td><td>Font size for the clock and date display (independent of HUD text)</td></tr>
+        <tr><td>Bar Width</td><td>40 – 160 px</td><td>Width of each stat bar track</td></tr>
+        <tr><td>Bar Height</td><td>2 – 10 px</td><td>Height (thickness) of each stat bar track</td></tr>
+        <tr><td>Clock Position</td><td>↖ ↗ ↙ ↘</td><td>Which corner of the screen the clock sits in</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout callout-tip">
+    <strong>Settings sync</strong>
+    Settings are stored server-side in <code>appearance.json</code>, not in browser localStorage. This means changes made in the browser are instantly available to Wallpaper Engine on the next page load — no manual reload required.
+  </div>
+
+  <!-- Hot Reload -->
+  <h2 id="hotreload">Hot Reload</h2>
+  <p>The frontend polls <code>/version</code> every 3 seconds. This endpoint returns the <code>last_write_time</code> of <code>wallpapermon.html</code>. When the timestamp changes, the page calls <code>location.reload()</code> automatically.</p>
+  <p>This means you can edit <code>wallpapermon.html</code>, save the file, and Wallpaper Engine refreshes within 3 seconds — no need to remove and re-add the wallpaper in WE.</p>
+
+  <!-- API -->
+  <h2 id="api">API Reference</h2>
+  <p>All endpoints are on <code>http://localhost:8765</code>. CORS is fully open (<code>*</code>) for all origins and methods.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET</code></td><td><code>/stats</code></td><td>Live metrics: cpu, gpu, vram, memory, disk_io, disk, cpu_temp, gpu_temp, state, threshold, poll_interval, consecutive counts, wallpapers_saved, gpu_available, vram_available</td></tr>
+        <tr><td><code>GET</code></td><td><code>/status</code></td><td>State machine detail: consecutive counts, seconds until next possible wallpaper switch</td></tr>
+        <tr><td><code>GET</code></td><td><code>/wallpaper/:slot</code></td><td>Serve the saved wallpaper image. <code>slot</code> = <code>idle</code> or <code>high</code></td></tr>
+        <tr><td><code>POST</code></td><td><code>/wallpaper/:slot?ext=jpg</code></td><td>Upload and save a wallpaper image. Raw binary body. Supported formats: jpg, png, gif, webp, bmp</td></tr>
+        <tr><td><code>POST</code></td><td><code>/config</code></td><td>Update config: <code>{ "threshold": 75, "poll_interval": 3 }</code></td></tr>
+        <tr><td><code>GET</code></td><td><code>/appearance</code></td><td>Read the current saved appearance settings as JSON</td></tr>
+        <tr><td><code>POST</code></td><td><code>/appearance</code></td><td>Save appearance settings (the full <code>appear</code> object as JSON)</td></tr>
+        <tr><td><code>GET</code></td><td><code>/version</code></td><td>Returns <code>{ "mtime": &lt;integer&gt; }</code> — modification time of <code>wallpapermon.html</code> used for hot-reload detection</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Example — Reading Live Stats</h3>
+  <pre><code><span class="cm">// Browser fetch</span>
+<span class="kw">const</span> res  = <span class="kw">await</span> fetch(<span class="str">'http://localhost:8765/stats'</span>);
+<span class="kw">const</span> data = <span class="kw">await</span> res.json();
+<span class="cm">// data.cpu → 34.2, data.state → "idle", data.vram_available → true ...</span></code></pre>
+
+  <!-- Tray -->
+  <h2 id="tray">Tray Icon</h2>
+  <p>Right-click the <code>sysmon.exe</code> system tray icon for a context menu:</p>
+  <ul>
+    <li><strong>Status line</strong> — current state, CPU %, RAM % (greyed out, not clickable)</li>
+    <li><strong>Reload config</strong> — re-reads <code>config.json</code> from disk (useful if manually edited)</li>
+    <li><strong>Exit</strong> — gracefully stops the HTTP server and all background threads</li>
+  </ul>
+  <p>The tooltip updates every poll interval with the current state and CPU usage.</p>
+
+  <!-- Troubleshooting -->
+  <h2 id="troubleshooting">Troubleshooting</h2>
+
+  <h3>Server not connecting</h3>
+  <ul>
+    <li>Confirm <code>sysmon.exe</code> is running — check the system tray (expand with <strong>^</strong> if needed)</li>
+    <li>Ensure nothing else is bound to port <code>8765</code></li>
+    <li>No firewall rule is needed — the server only binds to <code>localhost</code></li>
+  </ul>
+
+  <h3>HUD not visible in Wallpaper Engine</h3>
+  <ul>
+    <li>Start <code>sysmon.exe</code> before loading the wallpaper in WE</li>
+    <li>The HUD only appears after a successful <code>/stats</code> response from the server</li>
+  </ul>
+
+  <h3>GPU showing 0%</h3>
+  <ul>
+    <li><strong>NVIDIA:</strong> make sure the NVIDIA display driver is installed; NVML loads from it automatically</li>
+    <li><strong>AMD / Intel:</strong> uses the PDH GPU Engine counter which requires Windows 10 version 1903 or later</li>
+  </ul>
+
+  <h3>VRAM bar not showing</h3>
+  <p>VRAM stats are only available on NVIDIA GPUs via NVML. On AMD and Intel systems the bar is automatically hidden.</p>
+
+  <h3>Temperature showing N/A</h3>
+  <ul>
+    <li><strong>CPU °C:</strong> requires a hardware thermal zone sensor exposed to Windows PDH — available on most modern systems</li>
+    <li><strong>GPU °C:</strong> NVIDIA only via NVML; not available on AMD or Intel</li>
+  </ul>
+
+  <h3>Multiple instances launching</h3>
+  <p>A named Win32 mutex (<code>WallpaperMonSingleInstance</code>) prevents multiple instances. If a second <code>sysmon.exe</code> is launched while one is already running, it exits immediately without showing any window.</p>
+
+  <h3>Hot reload not working</h3>
+  <ul>
+    <li>Confirm <code>sysmon.exe</code> is running (the <code>/version</code> endpoint must be reachable)</li>
+    <li>Make sure you are editing <code>wallpapermon.html</code> in the project root</li>
+  </ul>
+
+  <hr>
+  <footer>WallpaperMon — C++ Edition</footer>
+
+</main>
+</div>
+</body>
+</html>
